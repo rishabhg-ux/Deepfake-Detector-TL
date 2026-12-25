@@ -1,0 +1,13 @@
+torch==2.14.1
+torchvision==0.29.1
+mediapipe
+opencv-contrib-python
+numpy
+pandas
+matplotlib
+pillow
+scikit-learn
+tqdm
+requests
+notebook
+ipykernel
