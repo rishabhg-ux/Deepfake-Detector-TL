@@ -1,16 +1,18 @@
 # Deepfake Detector
 
-Detects faces in an image and predicts whether each one is Real or Fake. Video analysis and a Streamlit app are planned for later phases.
+Detects faces in images and short videos and predicts whether they are Real or Fake. A Streamlit app is planned next.
 
 ## Status
 - [x] Phase 1: image pipeline
-- [ ] Phase 2: video pipeline
+- [x] Phase 2: video pipeline
 - [ ] Phase 3: Streamlit app
 - [ ] Phase 4: Celeb-DF v2 evaluation
 - [ ] Phase 5: demo and deployment
 
 ## Pipeline
-Image -> MTCNN face detection -> square face crop -> EfficientNet-B4 (SBI) -> Real/Fake per face
+**Image:** MTCNN face detection -> square face crop -> EfficientNet-B4 (SBI) -> Real/Fake per face
+
+**Video:** 8 evenly spaced frames -> image pipeline on each -> group faces by person -> mean score per person -> video is Fake if any person is Fake
 
 ## Setup (Windows, Python 3.11, NVIDIA GPU)
 ```bash
@@ -23,7 +25,7 @@ pip install facenet-pytorch efficientnet_pytorch --no-deps
 
 Download the **c23** weights from [SelfBlendedImages](https://github.com/mapooon/SelfBlendedImages) and save them as `models/FFc23.tar`.
 
-Run `notebooks/01_image_pipeline.ipynb`. Sections 1-4 and 6 use the images in `samples/`. Section 5 needs your own copy of Celeb-DF v2; set its path in the `DATASET` variable.
+Run `notebooks/01_image_pipeline.ipynb`, then `notebooks/02_video_pipeline.ipynb`. The model comparison sections (Phase 1: Section 5, Phase 2: Section 7) need your own copy of Celeb-DF v2; set its path in the `DATASET` variable.
 
 ## Model choices
 Selected on 400 faces from 100 Celeb-DF v2 videos outside the official test list.
@@ -35,10 +37,22 @@ Selected on 400 faces from 100 Celeb-DF v2 videos outside the official test list
 | Crop padding | 0% | 12.5%, 20%, 30% |
 | Threshold | 0.75 | 0.05 to 0.95 |
 
+### Video settings
+| Choice | Selected | Compared with |
+|---|---|---|
+| Frames per video | 8 | 16, 32 |
+| Score aggregation | Mean | Median, vote |
+| Video threshold | 0.65 | 0.05 to 0.95 |
+
+8 frames with mean gave AUC 0.932 (balanced accuracy 0.85). 16 frames gave 0.942 (0.89). We chose 8 by our pre-set rule (fewest frames within 0.01 of the best AUC), which halves processing time.
+
 These are model selection results, not final accuracy. The test set evaluation comes in Phase 4.
 
 ## Limitations
+- **Compression can hide fakes.** For one fake group image, all 5 faces were flagged as PNG, but none after JPEG quality 50 or MP4 encoding.
 - Real faces can be wrongly flagged as Fake.
+- The multi-person video rule has not been tested on labelled videos.
+- A face seen in only one sampled frame is ignored in videos.
 - Fully AI-generated faces may not be detected reliably.
 - Predictions are not proof that media is authentic or manipulated.
 
@@ -48,4 +62,6 @@ These are model selection results, not final accuracy. The test set evaluation c
 - MTCNN from facenet-pytorch; BlazeFace from MediaPipe.
 - Celeb-DF v2 is not included in this repository.
 
-
+## Sample image sources
+| File | Source |
+| sample_video.mp4 | [Pexels video 8048324](https://www.pexels.com/video/man-talking-while-looking-at-the-camera-8048324/), free license |
