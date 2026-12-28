@@ -1,11 +1,11 @@
 # Deepfake Detector
 
-Detects faces in images and short videos and predicts whether they are Real or Fake. A Streamlit app is planned next.
+Detects faces in images and short videos and predicts whether they are Real or Fake. A Streamlit app lets you upload a file and see the results.
 
 ## Status
 - [x] Phase 1: image pipeline
 - [x] Phase 2: video pipeline
-- [ ] Phase 3: Streamlit app
+- [x] Phase 3: Streamlit app
 - [ ] Phase 4: Celeb-DF v2 evaluation
 - [ ] Phase 5: demo and deployment
 
@@ -26,6 +26,25 @@ pip install facenet-pytorch efficientnet_pytorch --no-deps
 Download the **c23** weights from [SelfBlendedImages](https://github.com/mapooon/SelfBlendedImages) and save them as `models/FFc23.tar`.
 
 Run `notebooks/01_image_pipeline.ipynb`, then `notebooks/02_video_pipeline.ipynb`. The model comparison sections (Phase 1: Section 5, Phase 2: Section 7) need your own copy of Celeb-DF v2; set its path in the `DATASET` variable.
+
+## Run the app
+After setup, from the project folder:
+```bash
+pip install streamlit
+streamlit run app.py
+```
+Upload a JPG or PNG image, or a short MP4, AVI or MOV video.
+
+| Single face | Multiple faces |
+|---|---|
+| ![Single face result](screenshots/single_face.png) | ![Group result](screenshots/group.png) |
+| **No face** | **Distant face** |
+| ![No face result](screenshots/no_face.png) | ![Distant face result](screenshots/distant_face.png) |
+
+### Video result
+![Video verdict and frames](screenshots/sample_video1.png)
+![Video face crops](screenshots/sample_video2.png)
+![Video score timeline](screenshots/sample_video3.png)
 
 ## Model choices
 Selected on 400 faces from 100 Celeb-DF v2 videos outside the official test list.
@@ -64,4 +83,9 @@ These are model selection results, not final accuracy. The test set evaluation c
 
 ## Sample image sources
 | File | Source |
+|---|---|
+| single_face.jpg | TO FILL |
+| group.png | AI-generated |
+| no_face.png | AI-generated |
+| distant_face.jpg | TO FILL |
 | sample_video.mp4 | [Pexels video 8048324](https://www.pexels.com/video/man-talking-while-looking-at-the-camera-8048324/), free license |

@@ -11,3 +11,4 @@ tqdm
 requests
 notebook
 ipykernel
+streamlit
