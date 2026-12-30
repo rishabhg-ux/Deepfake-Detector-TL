@@ -33,18 +33,27 @@ After setup, from the project folder:
 pip install streamlit
 streamlit run app.py
 ```
-Upload a JPG or PNG image, or a short MP4, AVI or MOV video.
+Upload a JPG or PNG image or a short MP4, AVI or MOV video, or choose **Try a sample**.
 
-| Single face | Multiple faces |
-|---|---|
-| ![Single face result](screenshots/single_face.png) | ![Group result](screenshots/group.png) |
-| **No face** | **Distant face** |
-| ![No face result](screenshots/no_face.png) | ![Distant face result](screenshots/distant_face.png) |
+### Features
+- **Summary:** verdict, fake score, number of faces or people, and processing time.
+- **Compression stress test (images):** scores each face again as JPEG 95, 75 and 50 and warns if the verdict changes. Stable does not mean correct.
+- **Grad-CAM heatmaps:** show which areas raised the Fake score. They do not prove where anything was edited.
+- **Videos:** sampled frames, face crops, heatmaps and a score timeline.
 
-### Video result
-![Video verdict and frames](screenshots/sample_video1.png)
-![Video face crops](screenshots/sample_video2.png)
-![Video score timeline](screenshots/sample_video3.png)
+See `notebooks/05_app_improvements.ipynb` for how the stress test and heatmaps work.
+
+### Result
+![Result tab](screenshots/app_result.png)
+### Heatmaps
+![Heatmaps](screenshots/app_heatmap.png)
+### Compression stress test
+![Stress test](screenshots/app_stress.png)
+### No face
+![No face](screenshots/app_noface.png)
+### Video
+![Video frames](screenshots/app_video.png)
+![Video timeline](screenshots/app_timeline.png)
 
 ## Model choices
 Selected on 400 faces from 100 Celeb-DF v2 videos outside the official test list.
@@ -103,8 +112,6 @@ See [ACCURACY.md](ACCURACY.md) for details and failure analysis.
 ## Sample image sources
 | File | Source |
 |---|---|
-| single_face.jpg | TO FILL |
 | group.png | AI-generated |
 | no_face.png | AI-generated |
-| distant_face.jpg | TO FILL |
 | sample_video.mp4 | [Pexels video 8048324](https://www.pexels.com/video/man-talking-while-looking-at-the-camera-8048324/), free license |

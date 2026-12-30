@@ -1,4 +1,6 @@
+import io
 import tempfile
+import time
 from pathlib import Path
 
 import cv2
@@ -6,7 +8,11 @@ import matplotlib.pyplot as plt
 import streamlit as st
 
 import detector
+import explain
 import video
+
+SAMPLES = Path(__file__).parent / "samples"
+IMAGE_TYPES = {".jpg", ".jpeg", ".png"}
 
 st.set_page_config(page_title="Deepfake Detector", page_icon="🔍", layout="wide")
 
@@ -16,84 +22,139 @@ def get_models():
     return detector.load_models()
 
 
-def show_verdict(verdict, score=None):
-    text = f"**{verdict}**" if score is None else f"**Likely {verdict}** (fake score {score:.1%})"
-    {"Real": st.success, "Fake": st.error}.get(verdict, st.warning)(text)
+def summary(verdict, score, faces_label, faces, seconds):
+    message = verdict if score is None else f"Likely {verdict}"
+    {"Real": st.success, "Fake": st.error}.get(verdict, st.warning)(f"**{message}**")
+    a, b, c = st.columns(3)
+    a.metric("Fake score", "-" if score is None else f"{score:.1%}")
+    b.metric(faces_label, faces)
+    c.metric("Processing time", f"{seconds:.1f} s")
 
 
-def show_faces(crops, captions, columns=6):
+def grid(pictures, captions, columns=6):
     cols = st.columns(columns)
-    for i, (crop, caption) in enumerate(zip(crops, captions)):
-        cols[i % columns].image(cv2.resize(crop, (224, 224)), caption=caption)
+    for i, (picture, caption) in enumerate(zip(pictures, captions)):
+        cols[i % columns].image(picture, caption=caption)
+
+
+def heatmaps(faces, captions):
+    model = get_models()[1]
+    st.caption("Red and yellow areas raised the Fake score most. Colours are relative to each "
+               "face and do not prove where anything was edited.")
+    grid([explain.grad_cam(cv2.resize(f["crop"], (380, 380)), model) for f in faces], captions)
 
 
 def analyse_image(file):
+    start = time.perf_counter()
     image = detector.load_image(file)
     with st.spinner("Checking faces..."):
-        faces = detector.predict_image(image, *get_models())
+        face_detector, model = get_models()
+        faces = detector.predict_image(image, face_detector, model)
+    seconds = time.perf_counter() - start
 
-    left, right = st.columns(2)
-    left.image(image, caption="Your image")
-    right.image(detector.annotate(image, faces), caption=f"{len(faces)} face(s) detected")
     if not faces:
-        show_verdict("No face detected")
+        summary("No face detected", None, "Faces", 0, seconds)
+        st.image(image, width=400)
         return
 
     fakes = sum(f["verdict"] == "Fake" for f in faces)
-    top = max(f["fake_probability"] for f in faces)
-    st.subheader("Result")
-    show_verdict("Fake" if fakes else "Real", top)
-    st.write(f"{fakes} of {len(faces)} face(s) flagged as fake.")
-    show_faces([f["crop"] for f in faces],
-               [f"Face {n}: {f['verdict']}, {f['fake_probability']:.0%}"
-                for n, f in enumerate(faces, 1)])
+    summary("Fake" if fakes else "Real", max(f["fake_probability"] for f in faces),
+            "Faces (flagged)", f"{len(faces)} ({fakes})", seconds)
+    table, stable = explain.stress_test(image, faces, model)
+    if not stable.all():
+        st.warning(f"Unstable under compression: the result changed for {(~stable).sum()} "
+                   "face(s). See the stress test tab.")
+
+    captions = [f"Face {n}: {f['verdict']}, {f['fake_probability']:.0%}"
+                for n, f in enumerate(faces, 1)]
+    result, crops, heat, stress = st.tabs(["Result", "Faces", "Heatmaps", "Stress test"])
+    with result:
+        left, right = st.columns(2)
+        left.image(image, caption="Your image")
+        right.image(detector.annotate(image, faces), caption="Detected faces")
+    with crops:
+        grid([f["crop"] for f in faces], captions)
+    with heat:
+        heatmaps(faces, captions)
+    with stress:
+        st.write("Each face is scored again after JPEG compression. Stable does not mean correct.")
+        st.dataframe(table.round(3).assign(stable=stable))
+        fig, ax = plt.subplots(figsize=(9, 3.5))
+        for face, row in table.iterrows():
+            ax.plot(list(table.columns), row.values, marker="o", label=face)
+        ax.axhline(detector.THRESHOLD, ls="--", color="red", label="Threshold")
+        ax.set(ylim=(0, 1), ylabel="Fake score")
+        ax.legend()
+        st.pyplot(fig)
+        plt.close(fig)
 
 
 def analyse_video(file):
+    start = time.perf_counter()
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / ("upload" + Path(file.name).suffix)
         path.write_bytes(file.getvalue())
         with st.spinner("Checking video frames..."):
             out = video.predict_video(path, *get_models())
+    people, frames = out["people"], out["frames"]
+    summary(out["verdict"], out["score"], "People", len(people), time.perf_counter() - start)
 
-    st.subheader("Result")
-    show_verdict(out["verdict"], out["score"])
-    frames = out["frames"]
+    sampled, crops, heat, timeline = st.tabs(["Frames", "Faces", "Heatmaps", "Timeline"])
+    with sampled:
+        grid([detector.annotate(f["image"], f["results"]) for f in frames],
+             [f"{f['time']:.1f} s" for f in frames])
+        st.caption("Box labels are single-frame results. The video result uses each person's average.")
+    with crops:
+        for n, person in enumerate(people, 1):
+            st.write(f"**Person {n}: {person['verdict']}, average {person['score']:.1%}**")
+            grid([r["crop"] for r in person["faces"]],
+                 [f"{r['time']:.1f} s, {r['fake_probability']:.0%}" for r in person["faces"]])
+    with heat:
+        if people:
+            top = [max(p["faces"], key=lambda r: r["fake_probability"]) for p in people]
+            heatmaps(top, [f"Person {n}, highest-scoring frame" for n in range(1, len(top) + 1)])
+    with timeline:
+        if people:
+            fig, ax = plt.subplots(figsize=(10, 3.5))
+            for n, person in enumerate(people, 1):
+                ax.plot([r["time"] for r in person["faces"]],
+                        [r["fake_probability"] for r in person["faces"]],
+                        marker="o", label=f"Person {n}")
+            ax.axhline(video.THRESHOLD, ls="--", color="red", label="Video threshold")
+            ax.set(ylim=(0, 1), xlabel="Time (s)", ylabel="Fake score")
+            ax.legend()
+            st.pyplot(fig)
+            plt.close(fig)
 
-    st.subheader("Sampled frames")
-    cols = st.columns(4)
-    for i, frame in enumerate(frames):
-        boxed = detector.annotate(frame["image"], frame["results"]) if frame["results"] else frame["image"]
-        cols[i % 4].image(boxed, caption=f"{frame['time']:.1f} s")
-    st.caption("Box labels are single-frame results. The video result uses each person's average.")
-    if not out["people"]:
-        return
 
-    fig, ax = plt.subplots(figsize=(10, 3.5))
-    for n, person in enumerate(out["people"], 1):
-        st.subheader(f"Person {n}: {person['verdict']}, average {person['score']:.1%}")
-        show_faces([r["crop"] for r in person["faces"]],
-                   [f"{r['time']:.1f} s, {r['fake_probability']:.0%}" for r in person["faces"]])
-        ax.plot([r["time"] for r in person["faces"]],
-                [r["fake_probability"] for r in person["faces"]], marker="o", label=f"Person {n}")
-    ax.axhline(video.THRESHOLD, ls="--", color="red", label="Video threshold (for averages)")
-    ax.set(ylim=(0, 1), xlabel="Time (s)", ylabel="Fake score")
-    ax.legend()
-    st.subheader("Fake score over time")
-    st.pyplot(fig)
-    plt.close(fig)
-
+with st.sidebar:
+    st.header("How it works")
+    st.write("1. MTCNN finds faces\n2. EfficientNet-B4 (Self-Blended Images weights) scores them\n"
+             "3. Videos: 8 frames, averaged per person")
+    st.header("Test results")
+    st.write("Celeb-DF v2, 518 test videos: AUC 0.907, balanced accuracy 82.4%.")
+    st.header("Limitations")
+    st.write("About 1 in 5 real test videos was flagged as fake. Compression can hide fakes. "
+             "A result is not proof.")
 
 st.title("Deepfake Detector")
-st.write("Upload a photo or a short video to check each face for signs of manipulation.")
-st.info("This is a student project. Results can be wrong, and compressed files can hide fakes. "
-        "Do not treat a result as proof.")
+st.write("Check the faces in a photo or short video for signs of manipulation.")
 
-file = st.file_uploader("Choose an image or video",
-                        type=["jpg", "jpeg", "png", "mp4", "avi", "mov"])
+choice = st.radio("Input", ["Upload a file", "Try a sample"], horizontal=True)
+file = None
+if choice == "Upload a file":
+    file = st.file_uploader("Image or video", type=["jpg", "jpeg", "png", "mp4", "avi", "mov"])
+else:
+    names = sorted(p.name for p in SAMPLES.iterdir()
+                   if p.suffix.lower() in IMAGE_TYPES | {".mp4"})
+    name = st.selectbox("Sample file", names, index=None, placeholder="Choose a sample")
+    if name:
+        file = io.BytesIO((SAMPLES / name).read_bytes())
+        file.name = name
+
 if file:
     try:
-        if Path(file.name).suffix.lower() in {".jpg", ".jpeg", ".png"}:
+        if Path(file.name).suffix.lower() in IMAGE_TYPES:
             analyse_image(file)
         else:
             analyse_video(file)
