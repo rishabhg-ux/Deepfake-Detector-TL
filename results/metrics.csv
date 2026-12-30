@@ -1,0 +1,12 @@
+,value
+AUC,0.9065
+AUC 95% low,0.8799
+AUC 95% high,0.9307
+Balanced accuracy,0.8239
+Accuracy,0.832
+Accuracy if always Fake,0.6564
+Precision (Fake),0.8892
+Recall (Fake),0.85
+F1 (Fake),0.8692
+False positive rate,0.2022
+Missed fake rate,0.15

@@ -6,7 +6,7 @@ Detects faces in images and short videos and predicts whether they are Real or F
 - [x] Phase 1: image pipeline
 - [x] Phase 2: video pipeline
 - [x] Phase 3: Streamlit app
-- [ ] Phase 4: Celeb-DF v2 evaluation
+- [x] Phase 4: Celeb-DF v2 evaluation
 - [ ] Phase 5: demo and deployment
 
 ## Pipeline
@@ -25,7 +25,7 @@ pip install facenet-pytorch efficientnet_pytorch --no-deps
 
 Download the **c23** weights from [SelfBlendedImages](https://github.com/mapooon/SelfBlendedImages) and save them as `models/FFc23.tar`.
 
-Run `notebooks/01_image_pipeline.ipynb`, then `notebooks/02_video_pipeline.ipynb`. The model comparison sections (Phase 1: Section 5, Phase 2: Section 7) need your own copy of Celeb-DF v2; set its path in the `DATASET` variable.
+Run `notebooks/01_image_pipeline.ipynb`, then `notebooks/02_video_pipeline.ipynb`. The model comparison sections (Phase 1: Section 5, Phase 2: Section 7) and `notebooks/04_evaluation.ipynb` need your own copy of Celeb-DF v2; set its path in the `DATASET` variable.
 
 ## Run the app
 After setup, from the project folder:
@@ -65,15 +65,34 @@ Selected on 400 faces from 100 Celeb-DF v2 videos outside the official test list
 
 8 frames with mean gave AUC 0.932 (balanced accuracy 0.85). 16 frames gave 0.942 (0.89). We chose 8 by our pre-set rule (fewest frames within 0.01 of the best AUC), which halves processing time.
 
-These are model selection results, not final accuracy. The test set evaluation comes in Phase 4.
+These are model selection results, not final accuracy.
+
+## Test results
+Official Celeb-DF v2 test list (518 videos), with all settings fixed beforehand.
+
+| Metric | Value |
+|---|---|
+| AUC | 0.907 (95% range 0.880 to 0.931) |
+| Balanced accuracy | 82.4% |
+| Accuracy | 83.2% (always answering "Fake" gives 65.6%) |
+| Real videos wrongly called Fake | 20.2% |
+| Fake videos missed | 15.0% |
+
+![Evaluation plots](results/evaluation_plots.png)
+
+See [ACCURACY.md](ACCURACY.md) for details and failure analysis.
 
 ## Limitations
 - **Compression can hide fakes.** For one fake group image, all 5 faces were flagged as PNG, but none after JPEG quality 50 or MP4 encoding.
-- Real faces can be wrongly flagged as Fake.
+- Real faces can be wrongly flagged as Fake, especially in the YouTube-real test videos (25 of 70).
 - The multi-person video rule has not been tested on labelled videos.
 - A face seen in only one sampled frame is ignored in videos.
 - Fully AI-generated faces may not be detected reliably.
 - Predictions are not proof that media is authentic or manipulated.
+
+## Future work
+- Fine-tune on Celeb-DF training videos and re-evaluate.
+- Test on more real-world and compressed videos.
 
 ## Credits and terms
 - Self-Blended Images (Shiohara and Yamasaki, CVPR 2022): research use; commercial use needs a license.
