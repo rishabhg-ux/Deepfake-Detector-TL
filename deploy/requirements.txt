@@ -3,6 +3,7 @@ torchvision @ https://download.pytorch.org/whl/cpu/torchvision-0.17.2%2Bcpu-cp31
 facenet-pytorch==2.6.0
 efficientnet_pytorch==0.7.1
 numpy<2
+pyarrow==16.1.0
 pillow<10.3
 opencv-python-headless<4.11
 pandas
