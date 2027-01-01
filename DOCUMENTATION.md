@@ -61,20 +61,7 @@ All model and threshold choices used 100 Celeb-DF v2 videos that are **not** in 
 - Only one dataset was used for testing.
 - The cloud app runs on CPU with an older PyTorch; the metrics were measured locally.
 
-## 9. Likely mentor questions
-**Why not train your own model?** The project allows pretrained models, and the focus was a well-tested pipeline.
-
-**Why keep the test videos separate?** Choosing settings on test data would make the result look better than it is.
-
-**Why is AUC reported?** It does not depend on one threshold, and the test set has more fakes than real videos.
-
-**Why did you not compare ResNet or VGG?** We compared ready-trained deepfake detectors. ResNet and VGG were not tested.
-
-**Did the B0 model really score below 0.5?** Yes. It ranked real videos as more fake than fake ones. The cause was not established, and reversing its scores would still not beat B4.
-
-**What would you do next?** Fine-tune on training videos, test on more real-world and compressed media, and investigate the YouTube false positives.
-
-## 10. Repository map
+## 9. Repository map
 | Path | Contents |
 |---|---|
 | `detector.py`, `video.py` | Image and video pipelines |
