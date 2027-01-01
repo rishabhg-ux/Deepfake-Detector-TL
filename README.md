@@ -2,6 +2,13 @@
 
 Detects faces in images and short videos and predicts whether they are Real or Fake. A Streamlit app lets you upload a file and see the results.
 
+**Live demo:** https://rishabh-deepfake-detector.streamlit.app/
+
+## For reviewers
+- **Try it:** open the live demo and choose **Try a sample**. No installation is needed. A sleeping app may take a while to wake.
+- **See the work:** the notebooks show their saved outputs on GitHub. Start with `notebooks/01_image_pipeline.ipynb`.
+- **Run it yourself:** follow Setup below on this branch. The model weights are downloaded separately, and the dataset sections need your own copy of Celeb-DF v2.
+
 ## Status
 - [x] Phase 1: image pipeline
 - [x] Phase 2: video pipeline
@@ -54,6 +61,9 @@ See `notebooks/05_app_improvements.ipynb` for how the stress test and heatmaps w
 ### Video
 ![Video frames](screenshots/app_video.png)
 ![Video timeline](screenshots/app_timeline.png)
+
+## Deployment
+Hosted on Streamlit Community Cloud using `deploy/streamlit_app.py` and `deploy/requirements.txt`. It runs on CPU with an older PyTorch version than the local setup, so speed and scores may differ slightly. The test results below were measured locally. The weights are downloaded from the authors' link when the app first starts. This is a non-commercial student demo.
 
 ## Model choices
 Selected on 400 faces from 100 Celeb-DF v2 videos outside the official test list.
