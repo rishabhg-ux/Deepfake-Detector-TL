@@ -26,9 +26,19 @@ def summary(verdict, score, faces_label, faces, seconds):
     message = verdict if score is None else f"Likely {verdict}"
     {"Real": st.success, "Fake": st.error}.get(verdict, st.warning)(f"**{message}**")
     a, b, c = st.columns(3)
-    a.metric("Fake score", "-" if score is None else f"{score:.1%}")
+    label = "Highest person average (fake score)" if faces_label == "People" else "Highest face fake score"
+    a.metric(label, "-" if score is None else f"{score:.1%}")
     b.metric(faces_label, faces)
     c.metric("Processing time", f"{seconds:.1f} s")
+    with st.expander("How is Real or Fake decided?", expanded=True):
+        st.markdown(
+            "Every percentage is a **fake score**: 0% leans Real, 100% leans Fake. "
+            "It is a model score, not a proven probability.\n\n"
+            f"- **Images:** a face is Fake if its score is **{detector.THRESHOLD:.0%} or more**. "
+            "The image is marked Fake if any face is.\n"
+            f"- **Videos:** each person's frame scores are averaged. A person is Fake if the average is "
+            f"**{video.THRESHOLD:.0%} or more**, and the video is Fake if any person is. "
+            "Single frames are not counted as votes.")
 
 
 def grid(pictures, captions, columns=6):
@@ -65,7 +75,7 @@ def analyse_image(file):
         st.warning(f"Unstable under compression: the result changed for {(~stable).sum()} "
                    "face(s). See the stress test tab.")
 
-    captions = [f"Face {n}: {f['verdict']}, {f['fake_probability']:.0%}"
+    captions = [f"Face {n}: {f['verdict']} | fake score {f['fake_probability']:.0%}"
                 for n, f in enumerate(faces, 1)]
     result, crops, heat, stress = st.tabs(["Result", "Faces", "Heatmaps", "Stress test"])
     with result:
@@ -77,7 +87,8 @@ def analyse_image(file):
     with heat:
         heatmaps(faces, captions)
     with stress:
-        st.write("Each face is scored again after JPEG compression. Stable does not mean correct.")
+        st.write("Each face is scored again after JPEG compression. Values are fake scores "
+                 "from 0 to 1. Stable does not mean correct.")
         st.dataframe(table.round(3).assign(stable=stable))
         fig, ax = plt.subplots(figsize=(9, 3.5))
         for face, row in table.iterrows():
@@ -101,14 +112,27 @@ def analyse_video(file):
 
     sampled, crops, heat, timeline = st.tabs(["Frames", "Faces", "Heatmaps", "Timeline"])
     with sampled:
-        grid([detector.annotate(f["image"], f["results"]) for f in frames],
-             [f"{f['time']:.1f} s" for f in frames])
-        st.caption("Box labels are single-frame results. The video result uses each person's average.")
+        pictures = [f["image"].copy() for f in frames]
+        captions = [f"{f['time']:.1f} s" for f in frames]
+        for n, person in enumerate(people, 1):
+            colour = (220, 0, 0) if person["verdict"] == "Fake" else (0, 200, 0)
+            for r in person["faces"]:
+                picture = pictures[r["frame"]]
+                x1, y1, x2, y2 = r["box"]
+                thick = max(2, picture.shape[1] // 150)
+                cv2.rectangle(picture, (x1, y1), (x2, y2), colour, thick)
+                cv2.putText(picture, f"P{n}", (x1, max(40, y1 - 10)), cv2.FONT_HERSHEY_SIMPLEX,
+                            max(1.0, picture.shape[1] / 500), colour, thick)
+                captions[r["frame"]] += f" | P{n}: {r['fake_probability']:.0%}"
+        grid(pictures, captions, columns=4)
+        st.caption("P1, P2 = person number. Box colour shows that person's overall result "
+                   "(green Real, red Fake). Percentages are fake scores for that frame.")
     with crops:
         for n, person in enumerate(people, 1):
-            st.write(f"**Person {n}: {person['verdict']}, average {person['score']:.1%}**")
+            st.write(f"**Person {n}: {person['verdict']}** | average fake score {person['score']:.1%} "
+                     f"(Fake if {video.THRESHOLD:.0%} or more)")
             grid([r["crop"] for r in person["faces"]],
-                 [f"{r['time']:.1f} s, {r['fake_probability']:.0%}" for r in person["faces"]])
+                 [f"{r['time']:.1f} s | fake score {r['fake_probability']:.0%}" for r in person["faces"]])
     with heat:
         if people:
             top = [max(p["faces"], key=lambda r: r["fake_probability"]) for p in people]
